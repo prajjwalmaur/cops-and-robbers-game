@@ -1,0 +1,3 @@
+PyQt5>=5.15
+pydot>=1.4
+networkx>=3.0
