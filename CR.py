@@ -22,6 +22,26 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         QtWidgets.QMainWindow.__init__(self)
         self.setWindowIcon(QtGui.QIcon('./icons/icon_cop.ico'))
         self.setWindowTitle('Cops and Robbers')
+        # Central widget and main layout
+        central = QtWidgets.QWidget(self)
+        self.setCentralWidget(central)
+        self.main_layout = QtWidgets.QHBoxLayout(central)
+
+        # Left drawing area wrapper (keeps existing painting coordinates intact)
+        self.drawing_area = QtWidgets.QWidget(self)
+        self.drawing_area.setObjectName('drawing_area')
+        self.drawing_area.setMinimumWidth(800)
+        self.main_layout.addWidget(self.drawing_area, 1)
+
+        # Right control panel
+        self.control_panel = QtWidgets.QFrame(self)
+        self.control_panel.setFrameShape(QtWidgets.QFrame.StyledPanel)
+        self.control_panel.setFixedWidth(300)
+        self.control_layout = QtWidgets.QVBoxLayout(self.control_panel)
+        self.control_layout.setContentsMargins(10,10,10,10)
+        self.control_layout.setSpacing(8)
+        self.main_layout.addWidget(self.control_panel)
+
         self.pen = QtGui.QPen(QtGui.QColor(0,0,0))
         self.pen.setWidth(1) 
         self.brush = QtGui.QBrush(QtGui.QColor(160,120,80))
@@ -31,12 +51,12 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         self.screen = QtWidgets.QDesktopWidget().screenGeometry()
         self.borderX = self.screen.width()
         self.borderY = self.screen.height()
-        
-        self.GroupBoxMode = QtWidgets.QGroupBox("Mode:",self)
-        self.RadioSwitch1 = QtWidgets.QRadioButton("&Create Graph", self)
-        self.RadioSwitch2 = QtWidgets.QRadioButton("&Cops and Robbers", self)
-        self.RadioSwitch3 = QtWidgets.QRadioButton("&Cop Number", self)
-        self.RadioSwitch4 = QtWidgets.QRadioButton("&Decomposition", self)
+        # Build mode group inside control panel
+        self.GroupBoxMode = QtWidgets.QGroupBox("Mode:", self.control_panel)
+        self.RadioSwitch1 = QtWidgets.QRadioButton("&Create Graph")
+        self.RadioSwitch2 = QtWidgets.QRadioButton("&Play Cops and Robbers")
+        self.RadioSwitch3 = QtWidgets.QRadioButton("&Cop Number")
+        self.RadioSwitch4 = QtWidgets.QRadioButton("&Decomposition")
         self.RadioSwitch1.setChecked(True)
         self.vbox1 = QtWidgets.QVBoxLayout()
         self.vbox1.addWidget(self.RadioSwitch1)
@@ -45,13 +65,13 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         self.vbox1.addWidget(self.RadioSwitch4)
         self.vbox1.addStretch(1)
         self.GroupBoxMode.setLayout(self.vbox1)
-        self.GroupBoxMode.resize(300,200)
-        self.GroupBoxMode.move(self.borderX-180,480)
+        self.control_layout.insertWidget(0, self.GroupBoxMode)
         self.RadioSwitch1.clicked.connect(self.onActivatedGroupBoxMode)
         self.RadioSwitch2.clicked.connect(self.onActivatedGroupBoxMode)
         self.RadioSwitch3.clicked.connect(self.onActivatedGroupBoxMode)
         self.RadioSwitch4.clicked.connect(self.onActivatedGroupBoxMode)
 
+        # Toolbar actions (keep on main window)
         self.ToolbarAdd = QtWidgets.QAction(QtGui.QIcon('./icons/add.ico'), 'Add Graph', self)
         self.ToolbarAdd.setShortcut('Ctrl+N')
         self.ToolbarAdd.triggered.connect(self.addGraph_template)
@@ -65,149 +85,156 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         self.Toolbar.addAction(self.ToolbarRemove)
         self.Toolbar.setMovable(False)
 
-        self.ComboGraphs = QtWidgets.QComboBox(self)
-        self.ComboGraphs.move(100,5)
+        # Graph selector
+        self.ComboGraphs = QtWidgets.QComboBox(self.control_panel)
+        self.ComboGraphs.setToolTip('Select or switch between graphs')
         self.ComboGraphs.activated[str].connect(self.onActivatedSelectGraph)
-        self.ComboGraphs.show()
-        
-        self.ComboVertexSize = QtWidgets.QComboBox(self)
+        self.control_layout.addWidget(self.ComboGraphs)
+
+        # Vertex size combo
+        self.ComboVertexSize = QtWidgets.QComboBox(self.control_panel)
         self.ComboVertexSize.addItem("Tiny")
         self.ComboVertexSize.addItem("Small")
         self.ComboVertexSize.addItem("Normal")
         self.ComboVertexSize.addItem("Large")
         self.ComboVertexSize.addItem("Huge")
-        self.ComboVertexSize.setCurrentIndex(2) 
-        self.ComboVertexSize.move(self.borderX-150, 100)
+        self.ComboVertexSize.setCurrentIndex(2)
         self.ComboVertexSize.activated[str].connect(self.onActivatedVertexSize)
-        
-        self.ComboCopsCount = QtWidgets.QComboBox(self)
-        self.ComboCopsCount.addItem("1")
-        self.ComboCopsCount.addItem("2")
-        self.ComboCopsCount.addItem("3")
-        self.ComboCopsCount.addItem("4")
-        self.ComboCopsCount.addItem("5")
-        self.ComboCopsCount.addItem("6")
-        self.ComboCopsCount.addItem("7")
-        self.ComboCopsCount.addItem("8")
-        self.ComboCopsCount.addItem("9")
-        self.ComboCopsCount.addItem("10")
-        self.ComboCopsCount.setCurrentIndex(1) 
-        self.ComboCopsCount.move(self.borderX-150, 100)
+        self.ComboVertexSize.setToolTip('Change the visual vertex diameter')
+        self.control_layout.addWidget(self.ComboVertexSize)
+
+        # Cops count
+        self.ComboCopsCount = QtWidgets.QComboBox(self.control_panel)
+        for n in range(1, 11):
+            self.ComboCopsCount.addItem(str(n))
+        self.ComboCopsCount.setCurrentIndex(1)
         self.ComboCopsCount.activated[str].connect(self.onActivatedCopsCount)
+        self.ComboCopsCount.setToolTip('Number of cops for the simulation')
         self.ComboCopsCount.hide()
-        
-        self.ExecuteButton = QtWidgets.QPushButton(self)
-        self.ExecuteButton.setText("Catch!")
-        self.ExecuteButton.move(self.borderX-450,self.borderY-140)
+        self.control_layout.addWidget(self.ComboCopsCount)
+
+        # Game controls
+        self.ExecuteButton = QtWidgets.QPushButton("Catch!", self.control_panel)
         self.ExecuteButton.clicked.connect(self.onActivatedExecute)
+        self.ExecuteButton.setToolTip('Execute one round with the current cop positions')
         self.ExecuteButton.hide()
-        
-        self.CalculateButton = QtWidgets.QPushButton(self)
-        self.CalculateButton.setText("Calculate Cop Number")
-        self.CalculateButton.resize(200,40)
-        self.CalculateButton.move(self.borderX-220,200)
+        self.control_layout.addWidget(self.ExecuteButton)
+
+        # Instruction label for modes (improves UX for Cops & Robbers)
+        self.InstructionLabel = QtWidgets.QLabel('', self.control_panel)
+        self.InstructionLabel.setWordWrap(True)
+        self.InstructionLabel.setTextFormat(QtCore.Qt.RichText)  # Enable HTML/rich text support
+        self.InstructionLabel.setStyleSheet('color: #333; font-size: 11px; padding: 5px; background-color: #f9f9f9; border: 1px solid #ddd; border-radius: 4px;')
+        self.InstructionLabel.setFixedHeight(100)
+        self.InstructionLabel.setAlignment(QtCore.Qt.AlignTop)
+        self.control_layout.addWidget(self.InstructionLabel)
+
+        self.CalculateButton = QtWidgets.QPushButton("Calculate Cop Number", self.control_panel)
         self.CalculateButton.clicked.connect(self.onActivatedCalculateCopNumber)
+        self.CalculateButton.setToolTip('Compute the theoretical cop number for the current graph')
         self.CalculateButton.hide()
+        self.control_layout.addWidget(self.CalculateButton)
 
-        self.ResetButton = QtWidgets.QPushButton(self)
-        self.ResetButton.setText("Reset")
-        self.ResetButton.move(self.borderX-300,self.borderY-140)
+        self.ResetButton = QtWidgets.QPushButton("Reset", self.control_panel)
         self.ResetButton.clicked.connect(self.onActivatedReset)
+        self.ResetButton.setToolTip('Reset cop and robber positions')
         self.ResetButton.hide()
+        self.control_layout.addWidget(self.ResetButton)
 
-        #Vertex Operations
-        self.ButtonCreateVertices = QtWidgets.QPushButton(self)
-        self.ButtonCreateVertices.setText("Create Vertices")
-        self.ButtonCreateVertices.resize(140,30)
-        self.ButtonCreateVertices.move(self.borderX-150,150)
+        # Vertex operations
+        self.ButtonCreateVertices = QtWidgets.QPushButton("Create Vertices", self.control_panel)
         self.ButtonCreateVertices.clicked.connect(self.onActivatedCreateVertices)
-        
-        self.ButtonDeleteVertices = QtWidgets.QPushButton(self)
-        self.ButtonDeleteVertices.setText("Delete Vertices")
-        self.ButtonDeleteVertices.resize(140,30)
-        self.ButtonDeleteVertices.move(self.borderX-150,180)
-        self.ButtonDeleteVertices.clicked.connect(self.onActivatedDeleteVertices)
-        
-        self.ButtonRelocate = QtWidgets.QPushButton(self)
-        self.ButtonRelocate.setText("Relocate Vertices")
-        self.ButtonRelocate.resize(140,30)
-        self.ButtonRelocate.move(self.borderX-150,210)
-        self.ButtonRelocate.clicked.connect(self.onActivatedRelocate)
+        self.ButtonCreateVertices.setToolTip('Click on the canvas to add vertices')
+        self.control_layout.addWidget(self.ButtonCreateVertices)
 
-        #Edge Operations
-        self.ButtonCreateEdges = QtWidgets.QPushButton(self)
-        self.ButtonCreateEdges.setText("Create Edges")
-        self.ButtonCreateEdges.resize(140,30)
-        self.ButtonCreateEdges.move(self.borderX-150,280)
-        self.ButtonCreateEdges.clicked.connect(self.onActivatedCreateEdges)       
-        
-        self.ButtonDeleteEdges = QtWidgets.QPushButton(self)
-        self.ButtonDeleteEdges.setText("Delete Edges")
-        self.ButtonDeleteEdges.resize(140,30)
-        self.ButtonDeleteEdges.move(self.borderX-150,310)
+        self.ButtonDeleteVertices = QtWidgets.QPushButton("Delete Vertices", self.control_panel)
+        self.ButtonDeleteVertices.clicked.connect(self.onActivatedDeleteVertices)
+        self.ButtonDeleteVertices.setToolTip('Click on a vertex to remove it')
+        self.control_layout.addWidget(self.ButtonDeleteVertices)
+
+        self.ButtonRelocate = QtWidgets.QPushButton("Relocate Vertices", self.control_panel)
+        self.ButtonRelocate.clicked.connect(self.onActivatedRelocate)
+        self.ButtonRelocate.setToolTip('Move a vertex by clicking it and then clicking the new position')
+        self.control_layout.addWidget(self.ButtonRelocate)
+
+        # Edge operations
+        self.ButtonCreateEdges = QtWidgets.QPushButton("Create Edges", self.control_panel)
+        self.ButtonCreateEdges.clicked.connect(self.onActivatedCreateEdges)
+        self.ButtonCreateEdges.setToolTip('Select two vertices to create an edge between them')
+        self.control_layout.addWidget(self.ButtonCreateEdges)
+
+        self.ButtonDeleteEdges = QtWidgets.QPushButton("Delete Edges", self.control_panel)
         self.ButtonDeleteEdges.clicked.connect(self.onActivatedDeleteEdges)
-        
-        
-        #Graph Operations
-        self.ButtonWipe = QtWidgets.QPushButton(self)
-        self.ButtonWipe.setText("Wipe")
-        self.ButtonWipe.resize(140,30)
-        self.ButtonWipe.move(self.borderX-150,350)
+        self.ButtonDeleteEdges.setToolTip('Select two vertices to remove the edge between them')
+        self.control_layout.addWidget(self.ButtonDeleteEdges)
+
+        # Graph operations
+        self.ButtonWipe = QtWidgets.QPushButton("Wipe", self.control_panel)
         self.ButtonWipe.clicked.connect(self.onActivatedWipe)
-        
-        
-        #Import/Export Operations
-        self.ButtonImportData = QtWidgets.QPushButton(self)
-        self.ButtonImportData.setText("Import from GF")
-        self.ButtonImportData.resize(140,30)
-        self.ButtonImportData.move(self.borderX-150,400)
+        self.ButtonWipe.setToolTip('Remove all vertices and edges from current graph')
+        self.control_layout.addWidget(self.ButtonWipe)
+
+        # Import/Export
+        self.ButtonImportData = QtWidgets.QPushButton("Import from GF", self.control_panel)
         self.ButtonImportData.clicked.connect(self.onActivatedImportData)
-        
-        self.ButtonExportData = QtWidgets.QPushButton(self)
-        self.ButtonExportData.setText("Export to GF")
-        self.ButtonExportData.resize(140,30)
-        self.ButtonExportData.move(self.borderX-150,430)
+        self.ButtonImportData.setToolTip('Load a graph from a .gf file')
+        self.control_layout.addWidget(self.ButtonImportData)
+
+        self.ButtonExportData = QtWidgets.QPushButton("Export to GF", self.control_panel)
         self.ButtonExportData.clicked.connect(self.onActivatedExportData)
+        self.ButtonExportData.setToolTip('Save the current graph to a .gf file')
+        self.control_layout.addWidget(self.ButtonExportData)
 
         self.loading_errors = list()
-        
-        #Grid
-        self.Grid = QtWidgets.QCheckBox('Grid', self)
-        self.Grid.resize(500,30)
-        self.Grid.move(self.borderX-150, 620)
-        self.Grid.clicked.connect(self.onActivatedGrid)
 
-        #Picture
-        self.pic = QtWidgets.QLabel(self)
-        self.pic.setGeometry(0, 0, self.borderX-200, self.borderY-160)
+        # Grid
+        self.Grid = QtWidgets.QCheckBox('Grid', self.control_panel)
+        self.Grid.clicked.connect(self.onActivatedGrid)
+        self.Grid.setToolTip('Snap new vertices to a grid')
+        self.control_layout.addWidget(self.Grid)
+
+        # Picture (for decomposition image)
+        self.pic = QtWidgets.QLabel(self.drawing_area)
+        self.pic.setAlignment(QtCore.Qt.AlignCenter)
         self.pic.hide()
-              
-        #Debug
-        self.Debug = QtWidgets.QLineEdit(self)
-        self.Debug.move(10,self.borderY-150)
-        self.Debug.resize(500,30)
-        self.Debug.setStyleSheet("QLineEdit{background-color: rgb(90, 140, 160);}")
-        self.Debug.setReadOnly(True)
-        
+        self.control_layout.addStretch(1)
+
+        # Status bar and Debug proxy
+        self.status = QtWidgets.QStatusBar(self)
+        self.setStatusBar(self.status)
+        self.status.showMessage('Ready')
+
+        class DebugProxy:
+            def __init__(self, statusbar):
+                self._status = statusbar
+            def setText(self, text):
+                try:
+                    self._status.showMessage(text)
+                except Exception:
+                    pass
+
+        self.Debug = DebugProxy(self.status)
+
+        # Internal state
         self.Data = list()
         self.Current = GraphData()
         self.GraphsCount = 0
         self.Selected = list()
-        
+
         self.CurrentIdx = -1
         self.MovingIdx = -1
         self.DeletionIdx = list()
-        
+
         self.gridActive = False
         self.modus = 1
         self.size = 80
-        
+
         self.Window = 0
-        
+
         self.vertex_identifier_in_use = list()
         self.graph_identifier_in_use = list()
-        
-        #CR
+
+        # CR pens/brushes
         self.Red = QtGui.QPen(QtGui.QColor(200,0,0))
         self.Green = QtGui.QPen(QtGui.QColor(0,100,0))
         self.Yellow = QtGui.QPen(QtGui.QColor(200,100,0))
@@ -219,15 +246,17 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         self.brushCR_normal = QtGui.QBrush(QtGui.QColor(255,255,255))
         self.CopsWonFont = QtGui.QFont("Helvetica", 32)
         self.penCR = QtGui.QPen(QtGui.QColor(0,0,0))
-        self.penCR.setWidth(3) 
-        
+        self.penCR.setWidth(3)
+
         self.CopsCount = 2
         self.CopsSelectedCount = 0
-        
+
         self.Cops = list()
         self.CopsOld = list()
         self.Vertices = self.Current.G.get_vertices()
         self.Robber = int()
+        # remember previous robber position to enforce adjacency on subsequent moves
+        self.RobberOld = None
         
         self.CopsWon = False
         self.isMonotone = False
@@ -237,6 +266,14 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         
         # Cop Number calculation results
         self.copNumberResult = None
+
+        # Styling for control panel
+        self.control_panel.setStyleSheet("QFrame{background-color: #f5f5f5;} QGroupBox{font-weight: bold}")
+
+        # Provide nicer default size and show
+        screen = QtWidgets.QDesktopWidget().screenGeometry()
+        self.borderX = screen.width()
+        self.borderY = screen.height()
 
     def next_vertex_identifier(self):
         i = 1
@@ -265,6 +302,10 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         self.ComboGraphs.setCurrentIndex(self.CurrentIdx)
         self.Current = self.Data[self.CurrentIdx]
         self.Debug.setText("added graph [" + G.Name + "]")
+        try:
+            self.status.showMessage(f"added graph [{G.Name}]")
+        except Exception:
+            pass
         self.repaint()
     
     def addGraph(self, graph):
@@ -414,6 +455,12 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         if self.Window == 1:
             painter.setPen(self.penCR) 
             painter.drawText(self.borderX-150, 90, "Cops Count")
+            # Display edge count
+            if self.GraphsCount > 0 and len(self.Data) > 0:
+                edge_count = self.Current.G.get_edges_count()
+                vertex_count = len(self.Current.G.get_vertices())
+                painter.drawText(self.borderX-180, 120, f"Vertices: {vertex_count}")
+                painter.drawText(self.borderX-180, 140, f"Edges: {edge_count}")
             painter.drawText(self.borderX-180, 300, "Explanation")
             painter.setFont(self.SmallFont)
             
@@ -478,12 +525,27 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         painter = QtGui.QPainter(self)
         painter.setBrush(self.brush) 
         painter.setFont(self.font)
-        painter.setPen(self.pen) 
+        # Use thicker pen for edges in Cops & Robbers mode for better visibility
+        if self.Window == 1:
+            edge_pen = QtGui.QPen(QtGui.QColor(0,0,0))
+            edge_pen.setWidth(2)
+            painter.setPen(edge_pen)
+        else:
+            painter.setPen(self.pen)
+        # Determine which vertices are selectable in Cops & Robbers mode
+        allowed = None
+        try:
+            if self.Window == 1:
+                allowed = self.allowed_vertices_for_selection()
+        except Exception:
+            allowed = None
         for i in range(0, len(self.Current.edgesData)):
             painter.drawLine(self.Current.edgesData[i][0],
                              self.Current.edgesData[i][1],
                              self.Current.edgesData[i][2],
                              self.Current.edgesData[i][3])
+        # Reset pen for vertices
+        painter.setPen(self.pen)
         
         for i in range(0, len(self.Current.verticesData)):
             if str(self.Current.verticesData[i][0]) in self.Selected:
@@ -503,8 +565,30 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
             pos_y = self.Current.verticesData[i][1][1]
             ID = str(self.Current.verticesData[i][0])
             svs = self.Current.verticesData[i][2]
+            # Draw vertex circle
             painter.drawEllipse(int(pos_x-svs/2), int(pos_y-svs/2), int(svs), int(svs))
             painter.drawText(int(pos_x -((svs/20)*len(ID))), int(pos_y+(svs/15)), ID)
+
+            # If in Cops & Robbers mode, draw a ring to indicate whether the vertex is selectable
+            try:
+                vid = self.Current.verticesData[i][0]
+                if allowed is not None:
+                    if vid in allowed:
+                        # selectable -> green thin ring
+                        ring_pen = QtGui.QPen(QtGui.QColor(0,180,0))
+                        ring_pen.setWidth(2)
+                        painter.setPen(ring_pen)
+                        painter.drawEllipse(int(pos_x-svs/2)-3, int(pos_y-svs/2)-3, int(svs)+6, int(svs)+6)
+                        painter.setPen(self.pen)
+                    else:
+                        # not selectable -> light red ring
+                        ring_pen = QtGui.QPen(QtGui.QColor(200,80,80))
+                        ring_pen.setWidth(1)
+                        painter.setPen(ring_pen)
+                        painter.drawEllipse(int(pos_x-svs/2)-2, int(pos_y-svs/2)-2, int(svs)+4, int(svs)+4)
+                        painter.setPen(self.pen)
+            except Exception:
+                pass
             
             painter.setBrush(self.brush)
 
@@ -566,6 +650,48 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         
         return lines
 
+    def allowed_vertices_for_selection(self):
+        """Return a set of vertex ids that are selectable for the current player in CR mode."""
+        verts = set(self.Current.G.get_vertices())
+        # Default: all vertices
+        if self.currentPlayer == 1:
+            # Cops: initial placement allows any vertex
+            if self.initTurn or not self.CopsOld:
+                return set(verts)
+            # Determine which cop is being placed (by number already placed)
+            cop_index = len(self.Cops)
+            
+            # If this cop has a previous position, only allow that position and its neighbors
+            if cop_index < len(self.CopsOld):
+                old_cop_position = self.CopsOld[cop_index]
+                allowed = set()
+                allowed.add(old_cop_position)  # Same position allowed
+                try:
+                    for e in self.Current.G.get_incident_edges(old_cop_position):
+                        # e is [old, neighbor]
+                        allowed.add(e[1])
+                except Exception:
+                    return set(verts)
+                return allowed
+            else:
+                # More cops than before - allow all (shouldn't happen in normal gameplay)
+                return set(verts)
+
+        if self.currentPlayer == 2:
+            # Robber: initial placement any vertex allowed
+            if self.initTurn or self.RobberOld is None:
+                return set(verts)
+            allowed = set()
+            allowed.add(self.RobberOld)
+            try:
+                for e in self.Current.G.get_incident_edges(self.RobberOld):
+                    allowed.add(e[1])
+            except Exception:
+                return set(verts)
+            return allowed
+
+        return set(verts)
+
     def round_to_grid(self, pos_x, pos_y, offset1, offset2):
         new_pos_x = pos_x-((pos_x-offset1) % self.size)+self.size/2
         new_pos_y = pos_y-((pos_y-offset2) % self.size)+self.size/2
@@ -600,24 +726,140 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         
         # User 1 selects cops
         if self.currentPlayer == 1:
+            # If not the initial placement phase, enforce adjacency to previous cop positions
+            if not self.initTurn and len(self.CopsOld) > 0:
+                # Determine which cop slot is being filled (by current number of cops placed)
+                cop_index = len(self.Cops)
+                
+                # Check if this cop slot has a previous position
+                if cop_index < len(self.CopsOld):
+                    # This cop should only move adjacent to its own previous position
+                    old_cop_position = self.CopsOld[cop_index]
+                    allowed_positions = set()
+                    allowed_positions.add(old_cop_position)  # Same position is allowed
+                    try:
+                        # Add adjacent positions
+                        for e in self.Current.G.get_incident_edges(old_cop_position):
+                            allowed_positions.add(e[1])
+                    except Exception:
+                        # If graph API isn't available, fallback to allowing all
+                        allowed_positions = None
+
+                    if allowed_positions is not None and name not in allowed_positions:
+                        self.status.showMessage(f'Invalid move: Cop {cop_index + 1} must move to the same or an adjacent vertex to its previous position ({old_cop_position}).')
+                        return None
+                else:
+                    # More cops than before - this shouldn't happen in normal gameplay
+                    # But allow it for flexibility
+                    pass
+
             if name in self.Cops:
-                self.Cops.pop(self.Cops.index(name))
+                # Find which cop slot this is (by index in self.Cops)
+                cop_slot_index = self.Cops.index(name)
+                self.Cops.pop(cop_slot_index)
                 self.CopsSelectedCount -= 1
+                remaining = self.CopsCount - self.CopsSelectedCount
+                self.status.showMessage(f"Removed cop from vertex {name}. {remaining} cop(s) remaining to place.")
+                # Update instruction
+                if self.initTurn:
+                    try:
+                        self.InstructionLabel.setText(f"<b>User 1 (Cops):</b><br>Removed cop from vertex {name}.<br>Click on any vertex to place {remaining} more cop(s). Green rings show valid positions.")
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        cop_num = cop_slot_index + 1
+                        old_pos = self.CopsOld[cop_slot_index] if cop_slot_index < len(self.CopsOld) else "?"
+                        self.InstructionLabel.setText(f"<b>User 1 (Cops):</b><br>Removed cop {cop_num} from vertex {name}.<br>Click on a green vertex (adjacent to cop {cop_num}'s old position {old_pos}) to place it again.")
+                    except Exception:
+                        pass
             else:
                 if self.CopsSelectedCount < self.CopsCount:
                     self.Cops.append(name)
                     self.CopsSelectedCount += 1
-                    
+                    remaining = self.CopsCount - self.CopsSelectedCount
+                    self.status.showMessage(f"Placed cop {self.CopsSelectedCount} on vertex {name} ({self.CopsSelectedCount}/{self.CopsCount})")
+                    # Update instruction label with detailed guidance
+                    if self.initTurn:
+                        if remaining > 0:
+                            try:
+                                self.InstructionLabel.setText(f"<b>User 1 (Cops):</b><br>✓ Cop {self.CopsSelectedCount} placed on vertex {name}.<br>Place {remaining} more cop(s). Click any vertex. Click a placed cop again to remove it.")
+                            except Exception:
+                                pass
+                        else:
+                            try:
+                                self.InstructionLabel.setText(f"<b>User 1 (Cops):</b><br>✓ All {self.CopsCount} cop(s) placed!<br>Waiting for User 2 to place the robber...")
+                            except Exception:
+                                pass
+                    else:
+                        # Not initial turn - show which cop was placed
+                        cop_num = self.CopsSelectedCount
+                        old_pos = self.CopsOld[cop_num - 1] if (cop_num - 1) < len(self.CopsOld) else "?"
+                        if remaining > 0:
+                            try:
+                                self.InstructionLabel.setText(f"<b>User 1 (Cops):</b><br>✓ Cop {cop_num} moved to vertex {name} (was at {old_pos}).<br>Place {remaining} more cop(s). Green rings show valid positions for each cop.")
+                            except Exception:
+                                pass
+                        else:
+                            try:
+                                self.InstructionLabel.setText(f"<b>User 1 (Cops):</b><br>✓ All {self.CopsCount} cop(s) moved!<br>Waiting for User 2 to move the robber...")
+                            except Exception:
+                                pass
                     # Once all cops are selected, switch to User 2
                     if self.CopsSelectedCount == self.CopsCount:
                         self.currentPlayer = 2
                         self.Debug.setText("User 1 (Cops) done. User 2: Select the robber's position.")
+                        if self.initTurn:
+                            try:
+                                self.InstructionLabel.setText('<b>User 2 (Robber):</b><br>All cops are placed!<br>Click on any vertex to place the robber, then press the "Catch!" button to start the game.')
+                            except Exception:
+                                pass
+                        else:
+                            try:
+                                self.InstructionLabel.setText('<b>User 2 (Robber):</b><br>All cops have moved!<br>Click on a green vertex (adjacent to robber\'s current position) to move the robber, then press "Catch!"')
+                            except Exception:
+                                pass
         
         # User 2 selects robber
         elif self.currentPlayer == 2 and not self.robberSelected:
+            # Enforce adjacency for robber moves if this is not the initial placement
+            if (not self.initTurn) and (self.RobberOld is not None):
+                allowed = False
+                try:
+                    # same vertex allowed
+                    if self.RobberOld == name:
+                        allowed = True
+                    # adjacent allowed
+                    if self.Current.G.exists_edge(self.RobberOld, name):
+                        allowed = True
+                except Exception:
+                    # if graph API fails, allow by default
+                    allowed = True
+
+                if not allowed:
+                    self.status.showMessage(f'Invalid move: Robber must move to the same vertex or an adjacent vertex to its current position ({self.RobberOld}).')
+                    try:
+                        self.InstructionLabel.setText(f'<b>User 2 (Robber):</b><br>❌ Invalid move!<br>Robber must move to vertex {self.RobberOld} (stay) or an adjacent vertex. Green rings show valid positions.')
+                    except Exception:
+                        pass
+                    return None
+
             self.Robber = name
             self.robberSelected = True
-            self.Debug.setText("User 2 (Robber) selected. Click 'Catch!' to start the game.")
+            if self.initTurn:
+                self.status.showMessage(f"Robber placed on vertex {name}. Ready to start!")
+                self.Debug.setText("User 2 (Robber) selected. Click 'Catch!' to start the game.")
+                try:
+                    self.InstructionLabel.setText(f'<b>User 2 (Robber):</b><br>✓ Robber placed on vertex {name}.<br>Press the "Catch!" button to execute the first round and see if cops can catch the robber!')
+                except Exception:
+                    pass
+            else:
+                self.status.showMessage(f"Robber moved to vertex {name}. Ready to execute round!")
+                self.Debug.setText(f"Robber moved from {self.RobberOld} to {name}. Click 'Catch!' to execute.")
+                try:
+                    self.InstructionLabel.setText(f'<b>User 2 (Robber):</b><br>✓ Robber moved to vertex {name} (was at {self.RobberOld}).<br>Press "Catch!" to execute this round and check if cops caught the robber!')
+                except Exception:
+                    pass
                 
         self.repaint()
         
@@ -802,52 +1044,154 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
     
     #CR-Game
     def onActivatedExecute(self):
-        if len(self.Vertices) == 0:
+        # Check if graph has vertices using current graph
+        if self.GraphsCount == 0 or len(self.Data) == 0 or len(self.Current.G.get_vertices()) == 0:
+            self.Debug.setText("Graph has no vertices!")
             return None
         
         # Check if both cops and robber are selected before starting
         if not self.robberSelected or self.CopsSelectedCount < self.CopsCount:
-            self.Debug.setText("Please select all cops and the robber before starting!")
+            missing_cops = self.CopsCount - self.CopsSelectedCount
+            error_msg = f"Not ready! "
+            if self.CopsSelectedCount < self.CopsCount:
+                error_msg += f"Place {missing_cops} more cop(s). "
+            if not self.robberSelected:
+                error_msg += "Place the robber."
+            self.Debug.setText(error_msg)
+            try:
+                self.status.showMessage(error_msg)
+            except Exception:
+                pass
+            try:
+                instruction_text = '<b>⚠ Not Ready to Execute:</b><br>'
+                if self.CopsSelectedCount < self.CopsCount:
+                    instruction_text += f'• Place {missing_cops} more cop(s) first.<br>'
+                if not self.robberSelected:
+                    instruction_text += '• Place the robber first.<br>'
+                instruction_text += 'Then press "Catch!" to execute the round.'
+                self.InstructionLabel.setText(instruction_text)
+            except Exception:
+                pass
             return None
-            
+        # We're moving from selection to evaluation: record that we've left the initial placement phase
         self.initTurn = False
         intersection = SetOp.intersection(self.CopsOld, self.Cops)
-        
+
         tmp1_graph = copy.deepcopy(self.Current.G)
         tmp1_graph.delete_vertices(intersection)
         tmp2_graph = copy.deepcopy(self.Current.G)
         tmp2_graph.delete_vertices(self.CopsOld)
-        
+
         comp_new = tmp1_graph.get_components_DFS()
         comp_old = tmp2_graph.get_components_DFS()
 
+        # Find the robber's component in the old graph (before cop moves)
+        robber_found_old = False
         for i in range(0, len(comp_old)):
             if self.Robber in comp_old[i]:
                 comp_old = SetOp.sort(comp_old[i])
+                robber_found_old = True
                 break
-                    
+
+        # Find the robber's component in the new graph (after cop moves)
+        robber_found_new = False
         for i in range(0, len(comp_new)):
             if self.Robber in comp_new[i]:
                 comp_new = SetOp.sort(comp_new[i])
-                if comp_new == comp_old:
+                robber_found_new = True
+                
+                # Check if move is monotone (robber's component didn't grow)
+                if robber_found_old and comp_new == comp_old:
                     self.isMonotone = True
                 else:
                     self.isMonotone = False
-                    
+
+                # Remove cop positions from the robber's component
                 comp_new = SetOp.difference(comp_new, self.Cops)
-                if SetOp.isEmpty(SetOp.difference(comp_new, self.Cops)):
+                # Check if robber is caught: component should be empty after removing cop positions
+                if SetOp.isEmpty(comp_new):
                     self.CopsWon = True
+                    cops_positions = ", ".join([f"Cop {i+1} at {pos}" for i, pos in enumerate(self.Cops)])
+                    try:
+                        self.status.showMessage(f"🎉 Cops won! Robber captured at vertex {self.Robber}!")
+                    except Exception:
+                        pass
+                    try:
+                        instruction_text = '<b>🎉 Game Over - Cops Win!</b><br>'
+                        instruction_text += f'The robber was caught at vertex {self.Robber}.<br>'
+                        instruction_text += f'Cop positions: {cops_positions}<br><br>'
+                        instruction_text += 'Press "Reset" to play again with the same graph, or create a new graph.'
+                        self.InstructionLabel.setText(instruction_text)
+                    except Exception:
+                        pass
                     self.repaint()
+                    # Show modal game-over dialog
+                    try:
+                        QtWidgets.QMessageBox.information(
+                            self, 
+                            'Game Over - Cops Win!', 
+                            f'Cops have successfully captured the robber at vertex {self.Robber}!\n\n'
+                            f'Cop positions: {cops_positions}\n\n'
+                            'Press "Reset" to play again.'
+                        )
+                    except Exception:
+                        pass
                     return None
                 break
+        
+        # If robber not found in components, there might be an error
+        if not robber_found_new:
+            self.Debug.setText("Warning: Could not find robber in graph components. Check graph structure.")
+            try:
+                self.status.showMessage("Warning: Could not find robber in graph components.")
+            except Exception:
+                pass
 
+        # Not a capture: prepare for the next round
+        # Remember previous placements to enforce adjacency rules next round
+        try:
+            self.RobberOld = copy.deepcopy(self.Robber)
+        except Exception:
+            self.RobberOld = self.Robber
         self.CopsOld = copy.deepcopy(self.Cops)
         self.Cops = list()
         self.Robber = str()
         self.robberSelected = False
         self.CopsSelectedCount = 0
         self.currentPlayer = 1
-        self.Debug.setText("User 1: Select " + str(self.CopsCount) + " cop position(s).")
+
+        # Explain the result and instruct the user to move cops to adjacent vertices
+        move_type = "monotone" if self.isMonotone else "non-monotone"
+        try:
+            comp_size = len(comp_new) if isinstance(comp_new, list) else 0
+        except Exception:
+            comp_size = 0
+
+        # Create detailed instruction message
+        cops_positions_str = ", ".join([f"Cop {i+1} at {pos}" for i, pos in enumerate(self.CopsOld)])
+        try:
+            move_result_msg = f"Round completed: {move_type} move. "
+            if self.isMonotone:
+                move_result_msg += "The robber's escape area did not grow (good for cops!). "
+            else:
+                move_result_msg += "The robber's escape area grew (robber gained advantage). "
+            move_result_msg += f"Robber component size: {comp_size} vertices."
+            self.status.showMessage(move_result_msg)
+        except Exception:
+            pass
+        
+        try:
+            instruction_text = f'<b>Round Result:</b><br>'
+            instruction_text += f'✓ {move_type.capitalize()} move executed.<br>'
+            instruction_text += f'Previous cop positions: {cops_positions_str}<br><br>'
+            instruction_text += f'<b>Next: User 1 (Cops)</b><br>'
+            instruction_text += f'Move each cop to the same or adjacent vertex to its previous position.<br>'
+            instruction_text += f'• Green rings show valid positions for each cop.<br>'
+            instruction_text += f'• Place all {self.CopsCount} cop(s), then User 2 will move the robber.'
+            self.InstructionLabel.setText(instruction_text)
+        except Exception:
+            pass
+        self.Debug.setText(f"User 1: Move {self.CopsCount} cop(s). Each cop can only move to its own previous position or adjacent vertices.")
         self.repaint()
     
     def onActivatedReset(self):
@@ -865,9 +1209,23 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         
         if self.Window == 1:
             self.Vertices = self.Current.G.get_vertices()
-            self.Debug.setText("User 1: Select " + str(self.CopsCount) + " cop position(s).")
+            prompt = f"User 1: Select {self.CopsCount} cop position(s)."
+            self.Debug.setText(prompt)
+            try:
+                instruction_text = f'<b>Welcome to Cops and Robbers!</b><br>'
+                instruction_text += f'<b>User 1 (Cops):</b> Place {self.CopsCount} cop(s) on the graph.<br>'
+                instruction_text += f'• Click on any vertex to place a cop (blue circle).<br>'
+                instruction_text += f'• Click a placed cop again to remove it.<br>'
+                instruction_text += f'• After placing all cops, User 2 will place the robber.'
+                self.InstructionLabel.setText(instruction_text)
+            except Exception:
+                pass
         else:
             self.Debug.setText("")
+            try:
+                self.InstructionLabel.setText("")
+            except Exception:
+                pass
         self.repaint()
     
     def onActivatedCopsCount(self, text):
@@ -875,7 +1233,17 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
         self.CopsCount = cnt
         self.onActivatedReset()
         if self.Window == 1:
-            self.Debug.setText("User 1: Select " + str(self.CopsCount) + " cop position(s).")
+            prompt = f"User 1: Select {self.CopsCount} cop position(s)."
+            self.Debug.setText(prompt)
+            try:
+                instruction_text = f'<b>Cops count changed to {self.CopsCount}</b><br>'
+                instruction_text += f'<b>User 1 (Cops):</b> Place {self.CopsCount} cop(s) on the graph.<br>'
+                instruction_text += '• Click on any vertex to place a cop.<br>'
+                instruction_text += '• Click a placed cop again to remove it.<br>'
+                instruction_text += '• After placing all cops, User 2 will place the robber.'
+                self.InstructionLabel.setText(instruction_text)
+            except Exception:
+                pass
     
     def onActivatedCalculateCopNumber(self):
         """Calculate the cop number of the current graph"""
@@ -945,12 +1313,40 @@ class CopsAndRobbers(QtWidgets.QMainWindow):
             self.Window = 0
             self.pic.hide()
         if self.RadioSwitch2.isChecked():
+            # Enter Cops & Robbers mode: reset and show instructions
             self.Window = 1
             self.pic.hide()
+            # Update Vertices when switching to this mode
+            if self.GraphsCount > 0 and len(self.Data) > 0:
+                self.Vertices = self.Current.G.get_vertices()
+            try:
+                self.onActivatedReset()
+            except Exception:
+                pass
+            msg = f"Cops & Robbers mode: Place {self.CopsCount} cop(s) to start the game."
+            try:
+                self.status.showMessage(msg)
+            except Exception:
+                pass
+            try:
+                instruction_text = '<b>How to Play Cops and Robbers:</b><br>'
+                instruction_text += '1. <b>User 1 (Cops):</b> Place cops on vertices (blue circles).<br>'
+                instruction_text += '2. <b>User 2 (Robber):</b> Place robber on a vertex (red circle).<br>'
+                instruction_text += '3. Press <b>"Catch!"</b> to execute a round.<br>'
+                instruction_text += '4. Cops win if they catch the robber on the same vertex.<br>'
+                instruction_text += '5. Each player can only move to adjacent vertices (or stay).<br><br>'
+                instruction_text += f'<b>Start:</b> User 1, place {self.CopsCount} cop(s) by clicking vertices!'
+                self.InstructionLabel.setText(instruction_text)
+            except Exception:
+                pass
         if self.RadioSwitch3.isChecked():
             self.Window = 3
             self.pic.hide()
             self.copNumberResult = None  # Reset previous results
+            try:
+                self.InstructionLabel.setText('Cop Number mode: Click "Calculate Cop Number" to compute the minimum cops. Load or create a graph first.')
+            except Exception:
+                pass
         if self.RadioSwitch4.isChecked():
             self.Window = 2
 

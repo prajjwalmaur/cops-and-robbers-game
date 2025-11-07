@@ -66,7 +66,7 @@ python CR.py
 1. Load "C10.gf"
 2. Switch to "Cop Number" mode
 3. Click "Calculate Cop Number"
-4. Result: 1 cop (cycles need only 1 cop)
+4. Result: 2 cops (cycles Cn with n≥4 need 2 cops; K3 needs 1)
 ```
 
 ### Understanding the Results
@@ -79,7 +79,7 @@ python CR.py
 - **Upper Bound (Meyniel)**: Theoretical upper bound when exact value not found
 
 **Cop Number Ranges:**
-- **1 cop**: Trees, complete graphs, paths, cycles, simple planar graphs
+- **1 cop**: Trees, complete graphs, paths, triangle (K3)
 - **2-3 cops**: Most planar graphs, grids, small dense graphs
 - **More cops**: Complex graphs, larger dense graphs
 

@@ -39,6 +39,12 @@ def compute_cop_number(G):
     if is_complete(G):
         return (1, "Complete Graph", "Complete graphs have cop number 1")
     
+    # Check if graph is a simple cycle (Cn, n>=4 -> needs 2 cops)
+    if is_cycle(G):
+        n = len(G.get_vertices())
+        # K3 is caught by is_complete above; for n>=4 return 2 cops
+        return (2, "Cycle", f"Cycle C{n} requires 2 cops (except K3)")
+
     # Check if graph is planar (approximate)
     # For planar graphs, cop number is at most 3
     if is_likely_planar(G):
@@ -48,9 +54,11 @@ def compute_cop_number(G):
                 return (k, "Planar Graph", f"Planar graphs have cop number ≤ 3. Found: {k}")
         return (3, "Planar Graph (Upper Bound)", "Planar graphs have cop number ≤ 3")
     
-    # For general graphs, use Meyniel's bound: O(n * sqrt(n))
-    # But try smaller values first through simulation
-    max_cops = max(1, int(n ** 0.5) + 1)
+    # For general graphs, try smaller values first through simulation
+    # Stop at ceil(sqrt(n)) as a conservative upper bound (Meyniel)
+    max_cops = max(1, int(n ** 0.5))
+    if max_cops * max_cops < n:
+        max_cops += 1
     
     for k in range(1, min(max_cops + 1, n)):
         if can_cops_win(G, k, max_iterations=50):
@@ -58,8 +66,8 @@ def compute_cop_number(G):
     
     # If simulation didn't find it, return upper bound
     upper_bound = min(max_cops, n - 1)
-    return (upper_bound, "Upper Bound (Meyniel)", 
-            f"Upper bound: ⌈√n⌉ = {upper_bound} cops guarantee capture")
+    return (upper_bound, "Upper Bound (Meyniel)",
+            f"Upper bound based on Meyniel: ⌈√n⌉ = {upper_bound}")
 
 
 def is_tree(G):
@@ -106,6 +114,21 @@ def is_complete(G):
     return actual_edges == expected_edges
 
 
+def is_cycle(G):
+    """Check if G is a single cycle Cn (connected, all degrees = 2)"""
+    vertices = G.get_vertices()
+    n = len(vertices)
+    if n < 3:
+        return False
+    if not is_connected(G):
+        return False
+    # Every vertex has degree 2
+    for v in vertices:
+        if len(G.get_incident_edges(v)) != 2:
+            return False
+    # K3 is also a cycle but already detected as complete; keep True here
+    return True
+
 def is_likely_planar(G):
     """
     Heuristic check if graph might be planar.
@@ -139,22 +162,20 @@ def can_cops_win(G, k, max_iterations=50):
     if k >= n:
         return True  # Trivially true
     
-    # Try multiple starting configurations
-    sample_size = min(10, n)
-    successful_catches = 0
+    # Try multiple cop placements and require one that wins against all robber starts
+    trials = min(10, n)
+    robber_starts = list(vertices)
     
-    for trial in range(sample_size):
-        # Place cops strategically (spread out)
+    for trial in range(trials):
         cops = select_initial_cop_positions(G, k, trial)
-        
-        # Try different robber positions
-        for robber_start in vertices[::max(1, n // sample_size)]:
-            if simulate_game(G, cops, robber_start, max_rounds=max_iterations):
-                successful_catches += 1
+        all_caught = True
+        for robber_start in robber_starts:
+            if not simulate_game(G, cops, robber_start, max_rounds=max_iterations):
+                all_caught = False
                 break
-    
-    # If cops win in majority of trials, consider it winnable
-    return successful_catches >= sample_size * 0.7
+        if all_caught:
+            return True
+    return False
 
 
 def select_initial_cop_positions(G, k, seed=0):
@@ -228,20 +249,22 @@ def move_cop_towards_robber(G, cop, robber, all_cops):
 
 def move_robber_away_from_cops(G, robber, cops):
     """Move robber to maximize distance to nearest cop"""
-    # Get neighbors from incident edges
+    # Candidates include staying and all neighbors
     incident_edges = G.get_incident_edges(robber)
     neighbors = [edge[1] for edge in incident_edges]
-    
-    best_neighbor = robber
-    best_min_distance = min_distance_to_cops(G, robber, cops)
-    
-    for neighbor in neighbors:
-        min_dist = min_distance_to_cops(G, neighbor, cops)
-        if min_dist > best_min_distance:
-            best_min_distance = min_dist
-            best_neighbor = neighbor
-    
-    return best_neighbor
+
+    candidates = [robber] + neighbors
+    # Choose the move that maximizes distance to the nearest cop
+    distances = [(v, min_distance_to_cops(G, v, cops)) for v in candidates]
+    if not distances:
+        return robber
+    max_dist = max(d for _, d in distances)
+    # Prefer moving (not staying) when there is a tie for max distance
+    best_moves = [v for v, d in distances if d == max_dist]
+    if robber in best_moves and len(best_moves) > 1:
+        # remove staying option if other equally good moves exist
+        best_moves = [v for v in best_moves if v != robber]
+    return best_moves[0]
 
 
 def min_distance_to_cops(G, vertex, cops):
