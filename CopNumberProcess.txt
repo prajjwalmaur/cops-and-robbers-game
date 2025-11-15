@@ -1,0 +1,309 @@
+## **Complete Step-by-Step Cop Number Calculation with Time Complexity**
+
+### **Entry Point: When You Click "Calculate Cop Number"**
+
+**Flow:** User clicks button → `onActivatedCalculateCopNumber()` → `CopNumber.get_cop_number_with_details(G)` → `compute_cop_number(G)`
+
+---
+
+## **STEP-BY-STEP ALGORITHM EXECUTION**
+
+### **Step 1: Initial Checks (Fast Path)**
+
+```python
+# Empty graph check
+if G is None or len(G.get_vertices()) == 0:
+    return (0, "Empty Graph", ...)
+```
+**Time:** O(1)  
+**Result:** Return 0 immediately if no vertices
+
+```python
+# Single vertex check
+vertices = G.get_vertices()  # O(n)
+n = len(vertices)
+if n == 1:
+    return (1, "Single Vertex", ...)
+```
+**Time:** O(n) for `get_vertices()`  
+**Result:** Return 1 immediately for single vertex
+
+---
+
+### **Step 2: Tree Detection**
+
+```python
+if is_tree(G):
+    return (1, "Tree", ...)
+```
+
+**`is_tree(G)` implementation:**
+```python
+def is_tree(G):
+    vertices = G.get_vertices()      # O(n)
+    edges = G.get_edges()            # O(n + m) - iterate all adjacency lists
+    
+    # Check edge count
+    if len(edges) != len(vertices) - 1:  # O(1)
+        return False
+    
+    # Check connectivity
+    if not is_connected(G):          # O(n + m) via DFS
+        return False
+    
+    return True
+```
+
+**`is_connected(G)` breakdown:**
+```python
+def is_connected(G):
+    components = G.get_components_DFS()  # O(n + m)
+    return len(components) == 1
+```
+
+**`G.get_components_DFS()` (in Graph.py):**
+- Calls `DFS.DFS_components()`
+- Visits each vertex once: O(n)
+- Visits each edge once: O(m)
+- **Total: O(n + m)**
+
+**Step 2 Total Time:** **O(n + m)**  
+**Result:** If tree detected, return 1 immediately
+
+---
+
+### **Step 3: Complete Graph Detection**
+
+```python
+if is_complete(G):
+    return (1, "Complete Graph", ...)
+```
+
+**`is_complete(G)` implementation:**
+```python
+def is_complete(G):
+    vertices = G.get_vertices()          # O(n)
+    n = len(vertices)
+    
+    expected_edges = (n * (n - 1)) // 2  # O(1)
+    actual_edges = len(G.get_edges())    # O(n + m)
+    
+    return actual_edges == expected_edges
+```
+
+**Step 3 Total Time:** **O(n + m)**  
+**Result:** If complete graph, return 1 immediately
+
+---
+
+### **Step 4: Cycle Detection**
+
+```python
+if is_cycle(G):
+    return (2, "Cycle", ...)
+```
+
+**`is_cycle(G)` implementation:**
+```python
+def is_cycle(G):
+    vertices = G.get_vertices()      # O(n)
+    n = len(vertices)
+    
+    if not is_connected(G):          # O(n + m)
+        return False
+    
+    # Check all vertices have degree 2
+    for v in vertices:               # O(n) iterations
+        if len(G.get_incident_edges(v)) != 2:  # O(degree(v))
+            return False
+    return True
+```
+
+**Degree check complexity:**
+- Each vertex check: O(degree(v))
+- Sum over all vertices: O(Σ degree(v)) = O(m)
+
+**Step 4 Total Time:** **O(n + m)**  
+**Result:** If cycle, return 2 immediately
+
+---
+
+### **Step 5: Planar Graph Heuristic**
+
+```python
+if is_likely_planar(G):
+    for k in range(1, 4):
+        if can_cops_win(G, k):
+            return (k, "Planar Graph", ...)
+    return (3, "Planar Graph (Upper Bound)", ...)
+```
+
+**`is_likely_planar(G)`:**
+```python
+def is_likely_planar(G):
+    vertices = G.get_vertices()    # O(n)
+    edges = G.get_edges()          # O(n + m)
+    n = len(vertices)
+    e = len(edges)
+    
+    if e > 3 * n - 6:              # O(1)
+        return False
+    return True
+```
+**Time:** **O(n + m)**
+
+**If planar, try k=1,2,3:**
+
+**`can_cops_win(G, k)`:**
+```python
+def can_cops_win(G, k, max_iterations=50):
+    vertices = G.get_vertices()    # O(n)
+    n = len(vertices)
+    
+    trials = min(10, n)            # At most 10 trials
+    robber_starts = list(vertices) # O(n)
+    
+    for trial in range(trials):              # 10 trials
+        cops = select_initial_cop_positions(G, k, trial)  # O(k)
+        all_caught = True
+        for robber_start in robber_starts:   # n robber positions
+            if not simulate_game(G, cops, robber_start, max_rounds=50):
+                all_caught = False
+                break
+        if all_caught:
+            return True
+    return False
+```
+
+**`simulate_game(G, cops, robber_start, max_rounds=50)`:**
+```python
+def simulate_game(G, initial_cops, robber_start, max_rounds=50):
+    for round_num in range(max_rounds):      # 50 rounds max
+        # Check if caught: O(k)
+        
+        # Move each cop
+        for cop in cops:                      # k cops
+            next_pos = move_cop_towards_robber(G, cop, robber, cops)  # O(d·(n+m))
+        
+        # Move robber
+        robber = move_robber_away_from_cops(G, robber, cops)  # O(d·k·(n+m))
+    
+    return False
+```
+
+**`move_cop_towards_robber(G, cop, robber, all_cops)`:**
+```python
+def move_cop_towards_robber(G, cop, robber, all_cops):
+    incident_edges = G.get_incident_edges(cop)  # O(degree(cop))
+    neighbors = [edge[1] for edge in incident_edges]
+    
+    best_neighbor = cop
+    best_distance = bfs_distance(G, cop, robber)  # O(n + m)
+    
+    for neighbor in neighbors:                     # O(degree) iterations
+        dist = bfs_distance(G, neighbor, robber)   # O(n + m)
+        if dist < best_distance:
+            best_distance = dist
+            best_neighbor = neighbor
+    
+    return best_neighbor
+```
+**Per cop move:** **O(degree · (n + m))**
+
+**`move_robber_away_from_cops(G, robber, cops)`:**
+```python
+def move_robber_away_from_cops(G, robber, cops):
+    incident_edges = G.get_incident_edges(robber)  # O(degree)
+    neighbors = [edge[1] for edge in incident_edges]
+    candidates = [robber] + neighbors
+    
+    # For each candidate, find min distance to any cop
+    distances = [(v, min_distance_to_cops(G, v, cops)) for v in candidates]
+    # min_distance_to_cops does k BFS calls
+    # Each candidate: O(k · (n + m))
+    # Total: O(degree · k · (n + m))
+```
+**Per robber move:** **O(degree · k · (n + m))**
+
+**One simulate_game call:**
+- 50 rounds
+- Each round: k cop moves + 1 robber move
+- **Time per round:** O(k · degree · (n + m) + degree · k · (n + m)) = **O(k · degree · (n + m))**
+- Assuming max degree d = O(n) in worst case
+- **Time per game:** **O(50 · k · n · (n + m))**
+
+**can_cops_win for one k value:**
+- 10 trials
+- Each trial: up to n robber starts × 1 game
+- **Worst case:** **O(10 · n · 50 · k · n · (n + m))** = **O(k · n² · (n + m))**
+
+**For planar (k=1,2,3):**
+- Try up to 3 values of k
+- **Total:** **O(3 · k · n² · (n + m))** ≈ **O(n² · (n + m))**
+
+**Step 5 Total Time:** **O(n³ + n²m)** in worst case  
+**Result:** If planar and simulation succeeds, return 1, 2, or 3
+
+---
+
+### **Step 6: General Graph Simulation (Meyniel Bound)**
+
+```python
+# For general graphs
+max_cops = max(1, int(n ** 0.5))
+if max_cops * max_cops < n:
+    max_cops += 1
+
+for k in range(1, min(max_cops + 1, n)):
+    if can_cops_win(G, k, max_iterations=50):
+        return (k, "Simulation", ...)
+
+# Return upper bound
+upper_bound = min(max_cops, n - 1)
+return (upper_bound, "Upper Bound (Meyniel)", ...)
+```
+
+**Number of k values to try:** ⌈√n⌉
+
+**Time per k value:** O(k · n² · (n + m))
+
+**Total for all k values:**
+- Sum from k=1 to √n: O(Σk · n² · (n + m))
+- = O(n² · (n + m) · Σk)
+- = O(n² · (n + m) · (√n)²/2)
+- = **O(n³ · (n + m))**
+
+**Step 6 Total Time:** **O(n⁴ + n³m)** in worst case
+
+---
+
+## **COMPLETE TIME COMPLEXITY SUMMARY**
+
+| Step | Operation | Best Case | Worst Case |
+|------|-----------|-----------|------------|
+| 1 | Empty/Single vertex | O(n) | O(n) |
+| 2 | Tree check | O(n + m) | O(n + m) |
+| 3 | Complete graph check | O(n + m) | O(n + m) |
+| 4 | Cycle check | O(n + m) | O(n + m) |
+| 5 | Planar heuristic + simulation | O(n + m) | **O(n³ + n²m)** |
+| 6 | General simulation (√n cops) | - | **O(n⁴ + n³m)** |
+
+### **Overall Time Complexity:**
+
+**Best Case:** **O(n + m)**  
+- When graph is tree, complete, or cycle (detected early)
+
+**Average Case:** **O(n³ + n²m)**  
+- When graph is planar (most real graphs)
+
+**Worst Case:** **O(n⁴ + n³m)**  
+- Dense general graphs requiring full simulation
+- For sparse graphs (m = O(n)): **O(n⁴)**
+- For dense graphs (m = O(n²)): **O(n⁵)**
+
+### **Space Complexity:** **O(n + m)**
+- Graph storage
+- BFS queues and visited sets
+- Temporary cop/robber positions
+
+---

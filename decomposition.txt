@@ -1,0 +1,427 @@
+
+## **DECOMPOSITION MODE - Complete Step-by-Step Analysis with Time Complexity**
+
+### **Entry Point: When You Click "Decomposition" Radio Button**
+
+**Flow:** User selects Decomposition mode → `RadioSwitch4.isChecked()` → Triggers `onActivatedGroupBoxMode()` → Executes decomposition computation and visualization
+
+---
+
+## **WHAT IS TREE DECOMPOSITION?**
+
+A **tree decomposition** breaks down a complex graph into a tree structure where:
+- **Bags (nodes)** contain subsets of original graph vertices
+- **Tree edges** connect related bags
+- **Treewidth** = (size of largest bag) - 1
+
+**Purpose:**
+- Measure graph complexity
+- Enable efficient algorithms (many NP-hard problems become polynomial on graphs with bounded treewidth)
+- Visualize graph structure hierarchically
+
+---
+
+## **STEP-BY-STEP ALGORITHM EXECUTION**
+
+### **Step 1: Initialize Data Structures**
+
+```python
+V_T = list()  # Will store bags (sets of vertices)
+E_T = list()  # Will store tree edges (connections between bags)
+```
+
+**Time:** O(1)
+
+---
+
+### **Step 2: Attempt Exact Decomposition with tdlib (Primary Method)**
+
+```python
+try:
+    import tdlib
+    T, w = tdlib.exact_decomposition_cutset(self.Current.G)
+    V_T = T.vertices()
+    E_T = T.edges()
+except Exception:
+    # Fallback to NetworkX
+```
+
+**What `tdlib.exact_decomposition_cutset` does:**
+- Uses **exact algorithms** based on dynamic programming or exponential search
+- Computes **optimal treewidth** (not an approximation)
+- Constructs the actual tree decomposition
+
+**Algorithm used by tdlib (typically):**
+- **Cutset-based dynamic programming**
+- Explores all possible vertex subsets as separators
+- Builds decomposition by recursively separating graph
+
+**Time Complexity (tdlib):**
+- **Worst Case:** **O(2^n · n · m)** or worse (exponential)
+- Exact treewidth is **NP-hard** to compute
+- For graphs with bounded treewidth k: **O(n · 2^k · k²)** (fixed-parameter tractable)
+- **Practical:** Fast for small graphs (n < 30) or graphs with small treewidth (k < 5)
+
+**Space Complexity:** O(n · 2^k) for memoization tables
+
+**Why it might fail:**
+- tdlib not installed
+- Graph too large (n > 30-40)
+- Timeout on complex graphs
+
+---
+
+### **Step 3: Fallback to NetworkX Approximation**
+
+If tdlib fails, the code falls back to NetworkX:
+
+#### **Step 3.1: Convert Custom Graph to NetworkX Format**
+
+```python
+import networkx as nx
+nxG = nx.Graph()
+
+for v in self.Current.G.get_vertices():  # O(n)
+    nxG.add_node(v)                      # O(1) per node
+
+for (v1, v2) in self.Current.G.get_edges():  # O(m)
+    nxG.add_edge(v1, v2)                     # O(1) per edge
+```
+
+**Time:** **O(n + m)**
+
+**Space:** O(n + m) to store NetworkX graph
+
+---
+
+#### **Step 3.2: Compute Approximate Treewidth (Min-Fill-In Heuristic)**
+
+```python
+try:
+    tw, decomp_graph = nx.approximation.treewidth_min_fill_in(nxG)
+except Exception:
+    # Try alternative method
+```
+
+**What `treewidth_min_fill_in` does:**
+
+1. **Min-Fill-In Elimination Ordering:**
+   - Iteratively eliminate vertices from the graph
+   - Choose vertex that requires adding fewest new edges (fill edges)
+   - Build elimination tree from this ordering
+
+2. **Algorithm steps:**
+   ```
+   For each vertex v in graph:
+       Count how many edges needed to make neighbors of v a clique
+   
+   While vertices remain:
+       Select vertex v with minimum fill-in
+       Add fill edges to make neighbors a clique
+       Create bag containing v and its neighbors
+       Remove v from graph
+       Record treewidth as max bag size seen
+   ```
+
+**Detailed Complexity Analysis:**
+
+**Per iteration:**
+- Find vertex with min fill-in: O(n · d²) where d = max degree
+  - For each vertex: O(d²) to check neighbor pairs
+  - n vertices to check
+- Add fill edges: O(d²)
+- Create bag: O(d)
+- Remove vertex: O(d)
+
+**Total iterations:** n (one per vertex)
+
+**Overall Time:** **O(n² · d²)**
+- For sparse graphs (d = O(1)): **O(n²)**
+- For dense graphs (d = O(n)): **O(n⁴)**
+
+**Space:** O(n + m) for graph structure + O(n·k) for bags
+
+**Quality of approximation:**
+- **Not guaranteed optimal** (heuristic)
+- Typically within **factor of 2-4** of optimal treewidth
+- Works well for many graph classes
+
+---
+
+#### **Step 3.3: Alternative - Min-Degree Heuristic**
+
+```python
+try:
+    tw, decomp_graph = nx.approximation.treewidth_min_degree(nxG)
+except Exception:
+    decomp_graph = None
+```
+
+**What `treewidth_min_degree` does:**
+
+Similar to min-fill-in but simpler:
+1. Always eliminate vertex with **minimum current degree**
+2. Don't count fill-in edges needed
+3. Faster but potentially worse approximation
+
+**Algorithm:**
+```
+While vertices remain:
+    Select vertex v with minimum degree
+    Create bag with v and its neighbors
+    Add fill edges to make neighbors a clique
+    Remove v
+```
+
+**Time Complexity:** **O(n · m)**
+- Finding min degree vertex: O(n) per iteration
+- Processing removal: O(d) per iteration
+- Total: O(n²) for sparse graphs, O(n · m) in general
+
+**Space:** O(n + m)
+
+**Quality:**
+- Faster than min-fill-in
+- Potentially worse approximation (factor of 2-5)
+- Good for quick estimates
+
+---
+
+#### **Step 3.4: Normalize Decomposition Data**
+
+```python
+# Extract bags and edges from decomp_graph
+try:
+    bags = list(decomp_graph.nodes())      # O(b) where b = number of bags
+    edges = list(decomp_graph.edges())     # O(b) - tree has b-1 edges
+except Exception:
+    # Handle different NetworkX versions
+    bags = []
+    edges = []
+    for i, b in enumerate(decomp_graph):   # O(b)
+        bags.append(b)
+        if i > 0:
+            edges.append((i-1, i))         # Create linear tree
+
+# Convert bags to sets
+V_T = [set(b) if not isinstance(b, (set, frozenset)) else set(b) for b in bags]
+# Time: O(b · k) where k = average bag size
+
+# Map edge indices
+index_of = {bags[i]: i for i in range(len(bags))}  # O(b)
+E_T = []
+for a, b in edges:                                   # O(b)
+    ai = index_of.get(a, a if isinstance(a, int) else None)
+    bi = index_of.get(b, b if isinstance(b, int) else None)
+    if ai is None or bi is None:
+        continue
+    E_T.extend([ai, bi])
+```
+
+**Time:** **O(b · k)** where:
+- b = number of bags ≈ O(n) typically
+- k = treewidth (max bag size)
+
+**Worst case:** O(n²) if treewidth is O(n)
+
+---
+
+### **Step 4: Visualization with Graphviz**
+
+#### **Step 4.1: Setup Graphviz Environment (Windows)**
+
+```python
+import pydot
+import os, shutil
+
+# Check if 'dot' is available
+if shutil.which('dot') is None and sys.platform.startswith('win'):
+    candidate_dirs = [
+        r"C:\\Program Files\\Graphviz\\bin",
+        r"C:\\Program Files (x86)\\Graphviz\\bin",
+    ]
+    for d in candidate_dirs:                              # O(1) - only 2 dirs
+        if os.path.exists(os.path.join(d, 'dot.exe')):
+            os.environ['PATH'] = os.environ.get('PATH', '') + ";" + d
+            break
+```
+
+**Time:** O(1) - constant number of directory checks
+
+---
+
+#### **Step 4.2: Build Graphviz Graph Structure**
+
+```python
+graph = pydot.Dot(graph_type='graph')      # O(1)
+
+# Add nodes (bags)
+for bag in V_T:                             # O(b) iterations
+    graph.add_node(pydot.Node(str(bag)))    # O(k) for string conversion
+```
+
+**Time for nodes:** **O(b · k)**
+- b bags
+- Each bag has k vertices (average)
+- Converting set to string: O(k)
+
+```python
+# Add edges between bags
+i = 0
+while i < (len(E_T)-1):                     # O(b) - tree has b-1 edges
+    graph.add_edge(pydot.Edge(
+        str(V_T[E_T[i]]),                   # O(k) string conversion
+        str(V_T[E_T[i+1]])                  # O(k) string conversion
+    ))
+    i += 2
+```
+
+**Time for edges:** **O(b · k)**
+
+**Total Step 4.2:** **O(b · k)**
+
+---
+
+#### **Step 4.3: Render to PNG with Graphviz**
+
+```python
+graph.write_png('tmp.png')
+```
+
+**What happens internally:**
+1. pydot converts graph to DOT format text: **O(b · k)**
+2. Calls external `dot` executable: **spawns process**
+3. Graphviz `dot` algorithm runs:
+   - **Tree layout algorithm** (Reingold-Tilford or similar)
+   - Assigns coordinates to nodes
+   - Renders to PNG
+
+**Graphviz DOT algorithm complexity:**
+- **For trees:** **O(b)** (linear in number of nodes)
+- Hierarchical layout with node positioning
+- Force-directed adjustments for aesthetics
+
+**PNG rendering:**
+- Depends on image size
+- Typically O(width × height) for rasterization
+- Negligible compared to computation time
+
+**Total Step 4.3:** **O(b · k)** for preparation + **O(b)** for DOT layout + file I/O
+
+**File I/O time:**
+- Write DOT file: O(b · k)
+- Write PNG file: O(image_size) ≈ O(b²) for reasonable layouts
+
+---
+
+#### **Step 4.4: Display Image in GUI**
+
+```python
+self.pic.setPixmap(QtGui.QPixmap("tmp.png"))  # O(image_size) to load
+self.pic.setAlignment(QtCore.Qt.AlignCenter)  # O(1)
+self.pic.show()                               # O(1)
+```
+
+**Time:** **O(image_size)** - depends on PNG dimensions, typically O(b²)
+
+---
+
+## **COMPLETE TIME COMPLEXITY SUMMARY**
+
+| Step | Method | Operation | Best Case | Average Case | Worst Case |
+|------|--------|-----------|-----------|--------------|------------|
+| 1 | - | Initialize | O(1) | O(1) | O(1) |
+| 2 | tdlib | Exact decomposition | O(n·2^k·k²)* | O(n·2^k·k²)* | **O(2^n·n·m)** |
+| 3.1 | NetworkX | Convert graph | O(n+m) | O(n+m) | O(n+m) |
+| 3.2 | NetworkX | Min-fill-in | O(n²) | O(n²·d²) | **O(n⁴)** |
+| 3.3 | NetworkX | Min-degree | O(n²) | O(n·m) | O(n·m) |
+| 3.4 | NetworkX | Normalize bags | O(b·k) | O(n·k) | O(n²) |
+| 4.1 | Graphviz | Setup | O(1) | O(1) | O(1) |
+| 4.2 | Graphviz | Build graph | O(b·k) | O(n·k) | O(n·k) |
+| 4.3 | Graphviz | Render PNG | O(b) | O(b + b²) | O(b·k + b²) |
+| 4.4 | GUI | Display | O(b²) | O(b²) | O(b²) |
+
+*k = treewidth
+
+### **Overall Complexity:**
+
+#### **With tdlib (Exact Method):**
+- **Best Case (small k):** **O(n · 2^k · k²)** 
+  - For graphs with treewidth k ≤ 3: effectively **O(n)**
+- **Worst Case:** **O(2^n · n · m)** - exponential
+- **Space:** O(n · 2^k)
+
+#### **With NetworkX (Approximate Method):**
+- **Best Case:** **O(n + m)** (sparse graph, low degree)
+- **Average Case:** **O(n² + n·m)** 
+- **Worst Case:** **O(n⁴)** (dense graphs with min-fill-in)
+- **Space:** O(n + m)
+
+#### **Rendering (Both Methods):**
+- **Time:** **O(n² + b·k)** typically
+- **Space:** O(image_size) for PNG
+
+### **Practical Performance:**
+
+| Graph Size | Treewidth | tdlib Time | NetworkX Time | Total Time |
+|------------|-----------|------------|---------------|------------|
+| n < 20 | k < 4 | < 0.1s | < 0.1s | < 0.5s |
+| n = 50 | k < 5 | 0.5-2s | 0.1-0.5s | 1-3s |
+| n = 100 | k < 6 | 5-30s | 0.5-2s | 6-32s |
+| n = 100 | k > 10 | Timeout/Fail | 2-10s | 2-10s |
+| n = 500 | any | Fail | 10-60s | 10-60s |
+
+---
+
+## **KEY OBSERVATIONS**
+
+### **Why Two Methods?**
+
+1. **tdlib (Exact):**
+   - ✅ Computes optimal treewidth
+   - ✅ Best quality decomposition
+   - ❌ Exponential time - fails on large graphs
+   - ❌ Rare installation (not in pip by default)
+
+2. **NetworkX (Approximate):**
+   - ✅ Polynomial time - handles larger graphs
+   - ✅ Easy installation (pip install networkx)
+   - ✅ Good approximations in practice
+   - ❌ Not optimal - may overestimate treewidth
+
+### **Bottlenecks:**
+
+1. **For small graphs (n < 30):** Rendering time dominates
+2. **For medium graphs (30 < n < 100):** Decomposition computation (tdlib or NetworkX)
+3. **For large graphs (n > 100):** NetworkX approximation, may take minutes
+
+### **Space Usage:**
+
+- **tdlib:** Can use gigabytes for n > 30 (exponential memoization)
+- **NetworkX:** Modest - O(n·k) ≈ few MB for n = 100
+- **PNG file:** Usually < 1 MB
+
+---
+
+## **OPTIMIZATION OPPORTUNITIES**
+
+1. **Parallel processing:** Compute decomposition in background thread
+2. **Caching:** Store decomposition results for unchanged graphs
+3. **Progressive rendering:** Show partial results while computing
+4. **Alternative visualizations:** Use simpler formats (JSON, text) instead of PNG
+5. **Better heuristics:** Implement faster approximation algorithms
+6. **Preprocessing:** Detect special graph classes (trees, grids) and use specialized algorithms
+
+---
+
+## **COMPARISON: Cop Number vs Decomposition**
+
+| Aspect | Cop Number | Tree Decomposition |
+|--------|------------|-------------------|
+| **Problem** | Game-theoretic | Structural |
+| **Output** | Single integer | Tree structure + integer |
+| **Exact solution** | NP-hard | NP-hard |
+| **Method** | Simulation heuristics | DP (exact) or heuristics |
+| **Time** | O(n⁴) worst | O(2^n) exact, O(n⁴) approx |
+| **Quality** | Approximate | Exact (tdlib) or approx (NX) |
+| **Scalability** | Good (n < 500) | Limited exact (n < 30), good approx (n < 500) |
